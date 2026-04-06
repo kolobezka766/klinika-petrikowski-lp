@@ -1623,7 +1623,419 @@
     </div>
 </div>
 
+<!-- ══════════════════════════════════
+     CHATBOT WIDGET
+══════════════════════════════════ -->
+<style>
+    /* ── CHAT WIDGET ── */
+    #chatWidget {
+        position: fixed;
+        bottom: 28px;
+        right: 28px;
+        z-index: 900;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 12px;
+    }
+
+    #chatToggle {
+        width: 58px;
+        height: 58px;
+        background: linear-gradient(135deg, var(--primary), var(--primary-light));
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        box-shadow: 0 6px 24px rgba(139,29,94,0.45);
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+        position: relative;
+        flex-shrink: 0;
+    }
+    #chatToggle:hover { transform: scale(1.08); box-shadow: 0 10px 32px rgba(139,29,94,0.55); }
+    #chatToggle i { color: white; font-size: 22px; }
+    #chatToggleBadge {
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        width: 18px;
+        height: 18px;
+        background: var(--gold);
+        border-radius: 50%;
+        font-size: 10px;
+        font-weight: 700;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: badge-pop 0.4s ease;
+    }
+    @keyframes badge-pop {
+        0% { transform: scale(0); }
+        80% { transform: scale(1.2); }
+        100% { transform: scale(1); }
+    }
+
+    /* Teaser bubble */
+    #chatTeaser {
+        background: white;
+        border-radius: 16px 16px 4px 16px;
+        padding: 12px 16px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--text);
+        box-shadow: 0 4px 20px rgba(0,0,0,0.13);
+        cursor: pointer;
+        max-width: 220px;
+        border: 1px solid var(--border);
+        animation: slide-in-teaser 0.4s ease;
+        transition: transform 0.2s ease;
+        line-height: 1.4;
+        display: none;
+    }
+    #chatTeaser:hover { transform: translateY(-2px); }
+    @keyframes slide-in-teaser {
+        from { opacity: 0; transform: translateX(20px); }
+        to   { opacity: 1; transform: translateX(0); }
+    }
+    #chatTeaser .teaser-dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: #3DAA7A;
+        border-radius: 50%;
+        margin-right: 6px;
+        animation: dot-pulse 1.8s ease-in-out infinite;
+    }
+    @keyframes dot-pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.3; }
+    }
+
+    /* Chat window */
+    #chatWindow {
+        display: none;
+        flex-direction: column;
+        width: 340px;
+        max-height: 480px;
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 12px 48px rgba(0,0,0,0.18);
+        overflow: hidden;
+        border: 1px solid var(--border);
+        animation: chat-open 0.3s ease;
+    }
+    @keyframes chat-open {
+        from { opacity: 0; transform: scale(0.92) translateY(12px); transform-origin: bottom right; }
+        to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    #chatWindow.open { display: flex; }
+
+    #chatHeader {
+        background: linear-gradient(135deg, var(--primary), var(--primary-light));
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+    #chatAvatar {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        background: rgba(255,255,255,0.2);
+        border: 2px solid rgba(255,255,255,0.35);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Playfair Display', serif;
+        font-size: 16px;
+        font-weight: 700;
+        color: white;
+        flex-shrink: 0;
+    }
+    #chatHeaderInfo { flex: 1; }
+    #chatHeaderName { font-size: 15px; font-weight: 700; color: white; }
+    #chatHeaderStatus { font-size: 12px; color: rgba(255,255,255,0.72); margin-top: 1px; }
+    #chatHeaderClose {
+        background: none;
+        border: none;
+        color: rgba(255,255,255,0.7);
+        font-size: 18px;
+        cursor: pointer;
+        padding: 4px;
+        line-height: 1;
+        transition: color 0.2s;
+    }
+    #chatHeaderClose:hover { color: white; }
+
+    #chatMessages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 18px 14px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 120px;
+    }
+    #chatMessages::-webkit-scrollbar { width: 4px; }
+    #chatMessages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .chat-msg {
+        background: var(--bg-section);
+        border-radius: 16px 16px 16px 4px;
+        padding: 11px 14px;
+        font-size: 14px;
+        color: var(--text);
+        line-height: 1.55;
+        max-width: 88%;
+        align-self: flex-start;
+        animation: msg-in 0.3s ease;
+    }
+    @keyframes msg-in {
+        from { opacity: 0; transform: translateY(8px); }
+        to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .chat-typing {
+        background: var(--bg-section);
+        border-radius: 16px 16px 16px 4px;
+        padding: 12px 18px;
+        align-self: flex-start;
+        display: flex;
+        gap: 5px;
+        align-items: center;
+    }
+    .chat-typing span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--text-muted);
+        animation: typing-bounce 1.2s ease-in-out infinite;
+    }
+    .chat-typing span:nth-child(2) { animation-delay: 0.2s; }
+    .chat-typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes typing-bounce {
+        0%, 60%, 100% { transform: translateY(0); }
+        30% { transform: translateY(-5px); }
+    }
+
+    #chatOptions {
+        padding: 8px 14px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        flex-shrink: 0;
+    }
+    .chat-opt-btn {
+        background: white;
+        border: 1.5px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 14px;
+        font-family: 'Inter', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--primary);
+        cursor: pointer;
+        text-align: left;
+        transition: all 0.2s ease;
+        line-height: 1.3;
+    }
+    .chat-opt-btn:hover {
+        background: var(--bg-pink);
+        border-color: var(--primary);
+        transform: translateX(3px);
+    }
+    .chat-opt-btn.cta {
+        background: linear-gradient(135deg, var(--primary), var(--primary-light));
+        color: white;
+        border-color: transparent;
+    }
+    .chat-opt-btn.cta:hover {
+        transform: translateX(3px);
+        box-shadow: 0 4px 12px rgba(139,29,94,0.35);
+    }
+
+    @media (max-width: 480px) {
+        #chatWidget { bottom: 16px; right: 16px; }
+        #chatWindow { width: calc(100vw - 32px); }
+    }
+</style>
+
+<div id="chatWidget">
+    <div id="chatTeaser" onclick="openChat()">
+        <span class="teaser-dot"></span>Som tu, ak máte otázky
+    </div>
+    <div id="chatWindow">
+        <div id="chatHeader">
+            <div id="chatAvatar">K</div>
+            <div id="chatHeaderInfo">
+                <div id="chatHeaderName">Klára</div>
+                <div id="chatHeaderStatus">Asistentka kliniky · Online</div>
+            </div>
+            <button id="chatHeaderClose" onclick="toggleChat()"><i class="fas fa-times"></i></button>
+        </div>
+        <div id="chatMessages"></div>
+        <div id="chatOptions"></div>
+    </div>
+    <div id="chatToggle" onclick="toggleChat()">
+        <i class="fas fa-comment-dots" id="chatIconOpen"></i>
+        <i class="fas fa-times" id="chatIconClose" style="display:none;"></i>
+        <div id="chatToggleBadge">1</div>
+    </div>
+</div>
+
 <script>
+    // ── CHATBOT FLOW ──
+    var chatFlow = {
+        start: {
+            msg: 'Ahoj! Som Klára, asistentka Kliniky Petrikowski. Ako vám môžem pomôcť?',
+            options: [
+                { label: 'Ako funguje procedúra?',       next: 'howItWorks' },
+                { label: 'Som vhodná kandidátka?',       next: 'candidate'  },
+                { label: 'Koľko to stojí?',              next: 'price'      },
+                { label: 'Hanbím sa / mám obavy...',     next: 'shame'      }
+            ]
+        },
+        howItWorks: {
+            msg: 'MonaLisa Touch je šetrný laserový zákrok, ktorý trvá iba 8 minút. Je úplne bezbolestný, bez ihiel a bez rekonvalescencie. 98 % klientiek cíti úľavu po prvom sedení.',
+            options: [
+                { label: 'Zistiť, či mi to pomôže →',   action: 'openPopup', cta: true },
+                { label: 'Čo presne laser robí?',        next: 'laserDetail' },
+                { label: 'Mám ďalšiu otázku',            next: 'start'      }
+            ]
+        },
+        laserDetail: {
+            msg: 'Laser pôsobí hlboko v tkanive – stimuluje tvorbu kolagénu a obnovuje prirodzenú elasticitu. Nie je to povrchový efekt, je to štrukturálna obnova. Preto výsledky vydržia dlhodobo.',
+            options: [
+                { label: 'Zistiť, či mi to pomôže →',   action: 'openPopup', cta: true },
+                { label: 'Mám ďalšiu otázku',            next: 'start'      }
+            ]
+        },
+        candidate: {
+            msg: 'Metóda je vhodná pre ženy každého veku – po pôrode, pri oslabenom svalstve panvového dna, v menopauze aj bez konkrétnej diagnózy. Najlepšie to zistíme cez krátky 30-sekundový dotazník.',
+            options: [
+                { label: 'Vyplniť dotazník →',           action: 'openPopup', cta: true },
+                { label: 'Mám ďalšiu otázku',            next: 'start'      }
+            ]
+        },
+        price: {
+            msg: 'Naša cena je až o 50 % nižšia ako bežná cena na Slovensku – rovnaký prístroj, rovnaká kvalita. A navyše, ak vyplníte krátky dotazník, získate zľavu 199 € na prvú procedúru.',
+            options: [
+                { label: 'Chcem zľavu 199 € →',          action: 'openPopup', cta: true },
+                { label: 'Mám ďalšiu otázku',            next: 'start'      }
+            ]
+        },
+        shame: {
+            msg: 'Rozumiem. Väčšina žien o tom mlčí – a to je škoda, lebo riešenie existuje. U nás konzultácia prebieha diskrétne, bez súdenia, bez záväzkov. Ste tu v bezpečí.',
+            options: [
+                { label: 'Chcem diskrétnú konzultáciu →', action: 'openPopup', cta: true },
+                { label: 'Ešte sa opýtam niečo',          next: 'start'      }
+            ]
+        }
+    };
+
+    var chatOpen = false;
+    var teaserShown = false;
+    var teaserTimer = null;
+
+    function toggleChat() {
+        chatOpen ? closeChat() : openChat();
+    }
+
+    function openChat() {
+        chatOpen = true;
+        document.getElementById('chatWindow').classList.add('open');
+        document.getElementById('chatIconOpen').style.display = 'none';
+        document.getElementById('chatIconClose').style.display = 'block';
+        document.getElementById('chatTeaser').style.display = 'none';
+        document.getElementById('chatToggleBadge').style.display = 'none';
+        if (document.getElementById('chatMessages').children.length === 0) {
+            showNode('start');
+        }
+        if (teaserTimer) { clearTimeout(teaserTimer); teaserTimer = null; }
+    }
+
+    function closeChat() {
+        chatOpen = false;
+        document.getElementById('chatWindow').classList.remove('open');
+        document.getElementById('chatIconOpen').style.display = 'block';
+        document.getElementById('chatIconClose').style.display = 'none';
+    }
+
+    function showNode(nodeId) {
+        var node = chatFlow[nodeId];
+        if (!node) return;
+        showTyping(function() {
+            addMessage(node.msg);
+            showOptions(node.options);
+        });
+    }
+
+    function showTyping(callback) {
+        var msgs = document.getElementById('chatMessages');
+        var typing = document.createElement('div');
+        typing.className = 'chat-typing';
+        typing.innerHTML = '<span></span><span></span><span></span>';
+        msgs.appendChild(typing);
+        scrollChat();
+        setTimeout(function() {
+            msgs.removeChild(typing);
+            callback();
+        }, 900);
+    }
+
+    function addMessage(text) {
+        var msgs = document.getElementById('chatMessages');
+        var msg = document.createElement('div');
+        msg.className = 'chat-msg';
+        msg.textContent = text;
+        msgs.appendChild(msg);
+        scrollChat();
+    }
+
+    function showOptions(options) {
+        var container = document.getElementById('chatOptions');
+        container.innerHTML = '';
+        options.forEach(function(opt) {
+            var btn = document.createElement('button');
+            btn.className = 'chat-opt-btn' + (opt.cta ? ' cta' : '');
+            btn.textContent = opt.label;
+            btn.onclick = function() {
+                container.innerHTML = '';
+                if (opt.action === 'openPopup') {
+                    openPopup();
+                    addMessage(opt.label);
+                    setTimeout(function() {
+                        showTyping(function() {
+                            addMessage('Výborne! Vypĺňate dotazník. Budem tu, ak budete mať ďalšie otázky.');
+                        });
+                    }, 400);
+                } else if (opt.next) {
+                    addMessage(opt.label);
+                    setTimeout(function() { showNode(opt.next); }, 300);
+                }
+            };
+            container.appendChild(btn);
+        });
+        scrollChat();
+    }
+
+    function scrollChat() {
+        var msgs = document.getElementById('chatMessages');
+        setTimeout(function() { msgs.scrollTop = msgs.scrollHeight; }, 50);
+    }
+
+    // Auto-show teaser after 10 seconds
+    teaserTimer = setTimeout(function() {
+        if (!chatOpen && !teaserShown) {
+            teaserShown = true;
+            var teaser = document.getElementById('chatTeaser');
+            teaser.style.display = 'block';
+        }
+    }, 10000);
+
     var answers = [null, null, null, null];
     var countdownTimer = null;
 
